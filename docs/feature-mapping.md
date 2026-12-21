@@ -53,7 +53,7 @@ SRC = đã đọc implementation và đường gọi ở source; TEST-SRC = có 
 | Tính giá và đồ ăn | BookingPricingService [V23]; Booking.AddConcession [V11] | Không có payment price pipeline | Booking nhận tickets/price [P06]; Stripe price IDs [P09] | PricingService, showtime_seats.price_vnd, booking_items, concessions | REWRITE giá server; một item vé/một ghế; không cho client đặt total | SRC trong các file chỉ dẫn; RUN chưa có |
 | Tạo booking | CreateBookingCommand [V10] | ReservationService [L05] | booking.controller [P06] | BookingService, BookingRepository | REWRITE UQ(hold_id), snapshot, short transaction; không gọi gateway khi giữ khóa DB | SRC trong các file chỉ dẫn; RUN chưa có |
 | MoMo create/sign | MomoPaymentService + MomoSigning [V31] [V32] | — | Stripe, không MoMo | Infrastructure/Payments/MomoGateway.php | REWRITE từ contract chính thức; tham khảo flow V, không port C# từng dòng | SRC trong các file chỉ dẫn; RUN chưa có |
-| VNPay URL/sign | VnpayPaymentService + VnpayHashing [V33] [V34] | — | Stripe, không VNPay | Infrastructure/Payments/VnpayGateway.php | REWRITE; tiền ×100 ở adapter, encoding/sort đúng spec, hash_equals | SRC trong các file chỉ dẫn; RUN chưa có |
+| Cổng thanh toán URL/chữ ký | VnpayPaymentService + VnpayHashing [V33] [V34] (chỉ tham khảo) | — | Stripe | app/Services/Payment/PayosGateway.php | REWRITE theo spec payOS, hash_equals; VNPay đã gỡ (Q23) | SRC trong các file chỉ dẫn |
 | IPN/return/status | PaymentEndpoints.cs [V12], VerifyPaymentCommand [V15] | Không có | GET status truy vấn Stripe [P06] [P09] | PaymentCallbackController, PaymentService, PaymentStatusController | REWRITE verify+amount+merchant+provider hợp nhất; return chỉ đọc; không fake production | SRC trong các file chỉ dẫn; RUN chưa có |
 | Retry và tiền đến muộn | RetryPaymentCommand [V40] có source; cancelled guard [V15] chưa bảo toàn capture/refund đầy đủ | — | Chưa có luồng đầy đủ | PaymentService + payment_reviews | REWRITE; late/duplicate compensation là NEW, không nhận định đã có sẵn trong V | SRC retry; NEW late/refund; RUN chưa có |
 | Email sau thanh toán | BookingConfirmedHandlers + template [V26] [V41] | — | email.services + confirmationEmail [P10] [P16] | Jobs/SendBookingConfirmation, Views/emails, outbox_messages | CONCEPT P; tự tạo email Việt; outbox transaction, retry; mail lỗi không mất vé | SRC trong các file chỉ dẫn; RUN chưa có |
@@ -119,10 +119,8 @@ Bất kỳ phần ADAPT thực sự nào ở giai đoạn sau phải ghi origin 
 | [TMDB — FAQ](https://developer.themoviedb.org/docs/faq) | Attribution, phi thương mại/thương mại và quyền dữ liệu/ảnh |
 | [TMDB — Getting started](https://developer.themoviedb.org/docs/getting-started) | API metadata là integration riêng, không phải API lịch rạp |
 | [MoMo — Payment Notification](https://developers.momo.vn/v3/docs/payment/api/result-handling/notification/) | Signature, đối chiếu PartnerCode/OrderId/Amount, acknowledgement |
-| [VNPay — PAY](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html) | Tách IPN/ReturnURL, amount × 100 và checksum |
 | [MoMo — Query](https://developers.momo.vn/v3/docs/payment/api/payment-api/query/) | API truy vấn riêng; cần request/ref/merchant chính xác |
 | [MoMo — Reverse & Refund](https://developers.momo.vn/v3/docs/payment/api/payment-api/refund/) | Hoàn tiền là giao dịch riêng, không đồng nghĩa cancel đơn |
-| [VNPay — QueryDR/Refund](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr&refund.html) | Query/refund có contract/chữ ký riêng, không tái dùng mù canonical PAY |
 | [MySQL — InnoDB Locking Reads](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html) | Locking read trong transaction cho allocation |
 | [PHP — Supported Versions](https://www.php.net/supported-versions.php) | Lựa chọn nhánh PHP, kiểm bản vá khi triển khai |
 

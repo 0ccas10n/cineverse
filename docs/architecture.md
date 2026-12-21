@@ -74,11 +74,11 @@ Cấu trúc: client React/TypeScript/Tailwind; server Express/TypeScript/Mongoos
 | HTTP | Apache 2.4 + mod_php, cùng origin | Chỉ `public/` làm document root; `mod_rewrite` + `mod_headers` bật sẵn; HTTPS ở môi trường triển khai (TLS terminate ở reverse proxy hoặc trực tiếp trên Apache ở production) |
 | Nền | PHP CLI worker + scheduler, dùng chung image `app` nhưng chạy PHP CLI | Hết hạn hold, email outbox, đối soát payment |
 | Dev | Docker Compose; Mailpit chỉ profile dev | `app` (Apache + mod_php), `db`, sau này thêm `worker`/`scheduler`/`mailpit` (chỉ dev); volume DB, healthcheck |
-| Tích hợp ngoài | TMDB; MoMo/VNPay; SMTP/provider mail | Qua interface riêng, secret chỉ phía server |
+| Tích hợp ngoài | TMDB; payOS; SMTP/provider mail | Qua interface riêng, secret chỉ phía server |
 
 PHP 8.4 được chọn theo nhánh còn được hỗ trợ tại thời điểm tra cứu; phải kiểm tra bản vá khi đóng image, không gắn nhãn “latest”. Tham khảo [PHP Supported Versions](https://www.php.net/supported-versions.php).
 
-PHP/MySQL/HTML/CSS/JavaScript/jQuery/AJAX là stack ứng dụng; Docker Compose đóng gói Apache (mod_php), MySQL và tiến trình PHP CLI. Composer và thư liệu PHP phục vụ mail/QR/HTTP được phép; AJAX là cách gọi HTTP, không phải backend riêng. Mailpit chỉ là công cụ dev. Không chạy Java, .NET, React, Express, MongoDB, Redis, Node/Vite hay dịch vụ các repo cũ trong sản phẩm. TMDB/MoMo/VNPay/SMTP là API ngoài, không thay backend PHP.
+PHP/MySQL/HTML/CSS/JavaScript/jQuery/AJAX là stack ứng dụng; Docker Compose đóng gói Apache (mod_php), MySQL và tiến trình PHP CLI. Composer và thư liệu PHP phục vụ mail/QR/HTTP được phép; AJAX là cách gọi HTTP, không phải backend riêng. Mailpit chỉ là công cụ dev. Không chạy Java, .NET, React, Express, MongoDB, Redis, Node/Vite hay dịch vụ các repo cũ trong sản phẩm. TMDB/payOS/SMTP là API ngoài, không thay backend PHP.
 
 Không cần Redis để chứng minh tính đúng ở MVP. Polling 3–5 giây là lựa chọn hiển thị; MySQL transaction mới quyết định ai giữ được ghế. Có thể thêm SSE sau; không dùng SignalR trong sản phẩm PHP.
 
@@ -109,7 +109,7 @@ flowchart TD
 
 Controller chỉ đọc request, xác thực/authorize, gọi service, trả HTML/JSON. Service sở hữu transaction và invariant. Repository chỉ truy xuất/khóa dữ liệu; không commit riêng. View không truy vấn DB hay tính tổng giá. Adapter không thay đổi trạng thái booking trực tiếp. Worker gọi lại cùng service, tránh một bộ nghiệp vụ riêng cho cron.
 
-Cấu trúc **dự kiến** của bản thiết kế đầu (trước khi chuyển Laravel); cấu trúc hiện hành ở `README.md`. Adapter thanh toán nằm ở `app/Services/Payment/` (`FakeGateway`, `VnpayGateway` cùng `VnpayQueryDr`), không ở `app/Infrastructure/Payments/`. Đối soát (M3b): `cinema:reconcile-payments` claim lượt đến hạn của cổng đang bật, hỏi cổng ngoài transaction rồi áp kết quả qua cùng pipeline với IPN. Lease chỉ được query đang giữ nó hoặc thời hạn 60 giây nhả; còn lease thì lượt ở `pending` đối soát và đơn chưa mở lượt mới. Review chưa `resolved` chặn thu tiếp; `cinema:resolve-payment-review` đóng review khi cổng không thu tiền. Chi tiết và giới hạn: `docs/plans/2026-11-29-m3b-vnpay-querydr-reconcile.md`. payOS (M4): `PayosGateway` cùng `PayosSignature`, `PayosPaymentStatus`; `merchant_ref` là `orderCode` số do cổng sinh (`GeneratesMerchantRef`); webhook và tra cứu đi chung pipeline, mã giao dịch là `reference` của ngân hàng; không có sandbox nên có trần số tiền mỗi lượt. Chi tiết và giới hạn: `docs/plans/2026-11-29-m4ab-payos.md`. M7b: `RefundLedger` (sổ hoàn tiền thủ công), `ManualReconciliation` và trang `/admin/payments`; đối soát xin payOS hủy link còn chờ của đơn đã đóng (`CancelsPaymentLink`), trạng thái chỉ đổi qua query. M7a, M7c, M7d: service trong `app/Services/Admin/` cho đơn, dashboard, giá vé, bắp nước, audit và mail lỗi; gửi lại mail đưa đúng payload cũ từ `failed_jobs` về `jobs` trong một transaction. Chi tiết: `docs/plans/2026-11-30-m7-admin-ops-refunds.md`.
+Cấu trúc **dự kiến** của bản thiết kế đầu (trước khi chuyển Laravel); cấu trúc hiện hành ở `README.md`. Adapter thanh toán nằm ở `app/Services/Payment/` (`FakeGateway`, `PayosGateway`; VNPay đã gỡ ngày 21/12/2026 — `requirements.md` Q23), không ở `app/Infrastructure/Payments/`. Đối soát : `cinema:reconcile-payments` claim lượt đến hạn của cổng đang bật, hỏi cổng ngoài transaction rồi áp kết quả qua cùng pipeline với IPN. Lease chỉ được query đang giữ nó hoặc thời hạn 60 giây nhả; còn lease thì lượt ở `pending` đối soát và đơn chưa mở lượt mới. Review chưa `resolved` chặn thu tiếp; `cinema:resolve-payment-review` đóng review khi cổng không thu tiền. payOS (M4): `PayosGateway` cùng `PayosSignature`, `PayosPaymentStatus`; `merchant_ref` là `orderCode` số do cổng sinh (`GeneratesMerchantRef`); webhook và tra cứu đi chung pipeline, mã giao dịch là `reference` của ngân hàng; không có sandbox nên có trần số tiền mỗi lượt. Chi tiết và giới hạn: `docs/plans/2026-11-29-m4ab-payos.md`. M7b: `RefundLedger` (sổ hoàn tiền thủ công), `ManualReconciliation` và trang `/admin/payments`; đối soát xin payOS hủy link còn chờ của đơn đã đóng (`CancelsPaymentLink`), trạng thái chỉ đổi qua query. M7a, M7c, M7d: service trong `app/Services/Admin/` cho đơn, dashboard, giá vé, bắp nước, audit và mail lỗi; gửi lại mail đưa đúng payload cũ từ `failed_jobs` về `jobs` trong một transaction. Chi tiết: `docs/plans/2026-11-30-m7-admin-ops-refunds.md`.
 
 ~~~text
 main-project/
@@ -121,7 +121,7 @@ main-project/
   app/Repositories/          PDO implementations
   app/Domain/                Value objects, states, validation rules
   app/Contracts/             PaymentGateway (create/verify/query), RefundRecorder (manual), Mailer, MovieMetadataProvider
-  app/Infrastructure/        Payments/Momo, Payments/Vnpay, Tmdb, Mail
+  app/Infrastructure/        Payments/Payos, Tmdb, Mail
   app/Views/                 layouts, movies, seats, checkout, account, admin
   app/Jobs/                  Outbox handlers, expiry, reconciliation
   config/, routes/, database/migrations/, database/seeds/
@@ -144,7 +144,7 @@ Luồng khách: phim → rạp/ngày/suất → chọn ghế → giữ ghế th�
 | GET /api/bookings/{code}; /payment-status | Chủ đơn, token view hợp lệ hoặc staff có quyền | Mã đơn không đủ để truy cập; no-store; không side effect |
 | POST /api/payments/momo/ipn | Chữ ký provider, không dùng cookie/CSRF | Payload đúng schema, merchant/ref/amount, dedupe rồi commit |
 | POST /api/payments/payos/webhook | Chữ ký HMAC-SHA256 trên `data`, không dùng cookie/CSRF | Chữ ký trước khi đọc field; lượt theo `orderCode`; không tìm thấy vẫn trả 200; không lưu thông tin người chuyển |
-| GET /api/payments/vnpay/ipn | Chữ ký provider, không dùng cookie/CSRF | Canonical query đúng chuẩn, cùng PaymentService |
+| POST /api/payments/payos/webhook | Chữ ký provider, không dùng cookie/CSRF | HMAC-SHA256 đúng contract, cùng PaymentService |
 | GET /payments/{provider}/return | Public nhưng response tối thiểu | Hiển thị/chuyển đến trang trạng thái; không tự xác nhận chỉ vì query success |
 | GET /api/admin/payments; /detail | `payments.review` | Lượt cần xử lý, chi tiết kèm thao tác được phép; `no-store`; không trả URL thanh toán, khóa, payload cổng |
 | POST /api/admin/payments/requeue, /dismiss; /api/admin/payment-reviews/investigate, /resolve | `payments.review` + CSRF | Đối soát tay; web không gọi cổng; đóng review kèm thông báo mới nhất đã xem |
@@ -167,7 +167,7 @@ JSON thống nhất: data hoặc error gồm code/message/fields; request_id dù
 
 1. Mỗi ghế của một suất chỉ có một hàng tồn kho và một chủ giữ/đơn hiện hành. Giữ nhiều ghế phải all-or-nothing.
 2. Lock theo thứ tự nhất quán trong database-design.md. Không dùng SELECT kiểm tra rồi INSERT không khóa như hai repo nhỏ.
-3. Giá/tổng tiền bằng số nguyên VND; tính từ dữ liệu server. VNPay đổi đơn vị tại adapter; không nhân 100 trong domain.
+3. Giá/tổng tiền bằng số nguyên VND; tính từ dữ liệu server. Đổi đơn vị (nếu cổng yêu cầu) làm tại adapter, không trong domain.
 4. Booking có nhiều payment attempt nhưng tối đa một attempt đang tạo/chưa rõ/chờ. Callback luôn ràng buộc provider của bản ghi, merchant_ref, amount, merchant và currency tương ứng.
 5. Sai chữ ký không được đổi attempt thành failed. Thanh toán thật đến muộn/đến hai lần phải ghi nhận tiền và đưa đối soát, không chiếm ghế đã cấp người khác.
 6. Booking chỉ có pending_payment/confirmed/expired/cancelled; payment_review là hàng xử lý tài chính, không là booking status. Chuyển booking confirmed, ghế sold, vé và outbox nằm cùng transaction. Gửi email sau commit; mail lỗi không rollback vé.
@@ -218,7 +218,7 @@ Upload chỉ admin: giới hạn dung lượng, kiểm MIME bằng fileinfo và 
 
 ## 8. Quyết định và giới hạn còn lại
 
-Phạm vi MVP đề xuất: danh mục, rạp/phòng/ghế, lịch, giữ ghế/đổi tập ghế nguyên tử, đặt vé, VNPay + MoMo sandbox, email, tài khoản/lịch sử, admin, check-in và sổ hoàn tiền bù trừ có admin duyệt/thực hiện thủ công. Chưa có refund API tự động hay đổi/hủy vé đã phát. Coupon/promotion/loyalty, sweet box phức tạp, OAuth, tự xếp lịch và realtime push là giai đoạn sau. Nội dung các module đó trong ViCinema là nguồn yêu cầu, không kéo theo toàn bộ kiến trúc DDD/CQRS/Redis/Aspire.
+Phạm vi MVP đề xuất: danh mục, rạp/phòng/ghế, lịch, giữ ghế/đổi tập ghế nguyên tử, đặt vé, payOS (Q23), email, tài khoản/lịch sử, admin, check-in và sổ hoàn tiền bù trừ có admin duyệt/thực hiện thủ công. Chưa có refund API tự động hay đổi/hủy vé đã phát. Coupon/promotion/loyalty, sweet box phức tạp, OAuth, tự xếp lịch và realtime push là giai đoạn sau. Nội dung các module đó trong ViCinema là nguồn yêu cầu, không kéo theo toàn bộ kiến trúc DDD/CQRS/Redis/Aspire.
 
 Cần dữ liệu/credential sandbox của chủ dự án ở bước tích hợp thật; hiện không có source main-project cũ để so migration. Chưa có xác minh giao diện bằng browser, hiệu năng, DB concurrency hay callback thực tế. Bốn tài liệu hoàn thành giai đoạn phân tích; không tự bắt đầu lập trình trong lượt này.
 
@@ -242,7 +242,7 @@ Bảng dưới ban đầu là đề xuất mặc định để phê duyệt. **T
 
 | Mã | Quyết định | Đề xuất | Tác động nếu đổi |
 | --- | --- | --- | --- |
-| D1 | Mục tiêu nghiệm thu | **Đã chốt 04/11/2026 (Q2):** chỉ sandbox VNPay/MoMo; không nhận tiền thật; production chỉ là checklist tài liệu (README "Triển khai production (chưa kiểm)", Q16). — *Đề xuất r2:* MVP sandbox trước; chưa nhận tiền thật | Production cần merchant contract, quyền dữ liệu/ảnh, kiểm thử và quy trình đối soát/hoàn tiền có người phụ trách |
+| D1 | Mục tiêu nghiệm thu | **Đã chốt 04/11/2026 (Q2):** chỉ sandbox VNPay/MoMo; không nhận tiền thật; production chỉ là checklist tài liệu (README "Triển khai production (chưa kiểm)", Q16). Sau đó: Q17/Q22 thêm payOS tiền thật số nhỏ, Q23 (21/12/2026) gỡ VNPay. — *Đề xuất r2:* MVP sandbox trước; chưa nhận tiền thật | Production cần merchant contract, quyền dữ liệu/ảnh, kiểm thử và quy trình đối soát/hoàn tiền có người phụ trách |
 | D2 | Thời hạn và đổi ghế | **Đã chốt 03/11/2026 (người dùng duyệt nguyên đề xuất):** Hold 5 phút, thanh toán tối đa 10 phút, trần 15 phút, max 8 ghế; đổi tập nguyên tử không renew; tối thiểu 120 giây còn lại để mở cổng | Điều chỉnh UX, tải giữ ghế và test expiry; ngưỡng 120 giây vẫn phải kiểm với provider ở bước 8–10 |
 | D3 | Tiền về muộn/hoàn tiền/hủy vé | **Đã chốt 04/11/2026 (Q3), giữ nguyên đề xuất:** strict deadline; tiền sau hạn ⇒ `late_capture` review + refund bù trừ thủ công có admin duyệt và chứng từ; không hủy vé paid, không hủy suất có vé paid. — *Đề xuất r2:* Strict deadline: tiền chỉ đủ điều kiện cấp vé khi được xác minh dưới khóa trước hạn; sau hạn hoàn bù trừ có admin duyệt và xác nhận thủ công. Không cho hủy vé paid hoặc hủy suất có vé paid trong MVP | Có thể phải hoàn dù khách trả đúng giờ nhưng IPN bị trễ. Grace period, tự động refund hoặc hủy vé paid cần thiết kế/test phạm vi bổ sung |
 | D4 | Khách và phạm vi UI | **Đã chốt 04/11/2026 (Q4 + Q5), sửa phần UI:** cho guest đặt bằng session + họ tên/email/điện thoại; sau `confirmed` gửi link xem đơn có hạn (`booking_access_tokens`, purpose `view_booking`, token trong fragment `#token=`); tài khoản tùy chọn, user đăng nhập xem đơn ở "Vé của tôi"; ghế standard/vip. **UI: Bootstrap 5 + CSS/component riêng của dự án, thống nhất với UI hiện có; không sao chép Lumière hay template ngoài** (Lumière chỉ để học bố cục, không phát sinh notice). — *Đề xuất r2:* Cho guest đặt bằng session + link đọc đơn có hạn; tài khoản tùy chọn; UI thích nghi Lumière theo MIT, ghế standard/vip | Bắt buộc login hoặc đổi UI làm thay luồng/độ dài triển khai; không ảnh hưởng stack đã yêu cầu |
