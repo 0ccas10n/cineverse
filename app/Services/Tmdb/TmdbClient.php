@@ -71,7 +71,7 @@ final class TmdbClient
             $wait = self::DEFAULT_WAIT_SECONDS;
             try {
                 $response = $this->http->timeout(5)->connectTimeout(3)->withoutRedirecting()
-                    ->withUserAgent('cinema-booking')->acceptJson()->withToken($this->token)
+                    ->withUserAgent('cineverse')->acceptJson()->withToken($this->token)
                     ->get(self::API_URL . $path, $query);
             } catch (Throwable) {
                 // Không nối exception gốc: message của HTTP client có thể mang header của request.

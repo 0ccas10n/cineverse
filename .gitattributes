@@ -1,4 +1,4 @@
-# .gitattributes — chuẩn hóa line ending cho repo cinema_booking.
+# .gitattributes — chuẩn hóa line ending cho repo CineVerse.
 # Repo gốc dùng LF (Unix) cho tất cả file text. Windows checkout sẽ giữ nguyên
 # (không đổi sang CRLF) để tránh diff noise. File binary giữ nguyên.
 

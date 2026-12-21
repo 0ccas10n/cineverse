@@ -1,4 +1,4 @@
-# Cinema Booking
+# CineVerse
 
 Web app bán vé xem phim: Laravel 13 (PHP 8.4, Blade), MySQL 8.4, Apache, Bootstrap 5 và jQuery. Toàn bộ PHP, Composer
 và MySQL chạy trong Docker.
@@ -475,7 +475,7 @@ NODE_PATH=storage/logs/jsdom/node_modules node tests/JavaScript/CheckoutPageTest
 ## Cấu trúc
 
 ```
-cinema_booking/
+cineverse/
 ├── public/            # DocumentRoot; index.php kiểm khóa và cấu hình rồi boot Laravel
 ├── artisan
 ├── bootstrap/app.php  # Route, middleware, xử lý lỗi

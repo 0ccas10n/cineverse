@@ -1,4 +1,4 @@
-# Docker Compose cho dự án cinema_booking (môi trường phát triển).
+# Docker Compose cho dự án CineVerse (môi trường phát triển).
 #
 # Chuẩn Compose V2, dùng `docker compose` (không có dấu gạch ngang).
 # Các service mặc định:
@@ -18,6 +18,9 @@
 # - Riêng `vendor/` của ba service PHP nằm trong named volume cinema_booking_vendor (đọc qua bind
 #   mount Windows rất chậm). `composer install` trong `app` chỉ ghi vào volume, nên sau khi đổi
 #   composer.lock phải cài cả ở stack verify (README) để `vendor/` trên Windows không lệch.
+
+# Cố định tên project để đổi tên thư mục không làm lạc container, network đang có (giữ tên kỹ thuật cũ).
+name: cinema_booking
 
 services:
   app:
