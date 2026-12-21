@@ -25,7 +25,7 @@ foreach ($volume in $config.volumes.Values) {
 foreach ($network in $config.networks.Values) {
     if ($network.name -ne 'cbm8bdrill_net') { $problems.Add("network $($network.name)") }
 }
-$secrets = 'CINEMA_VNPAY_TMN_CODE', 'CINEMA_VNPAY_HASH_SECRET', 'CINEMA_PAYOS_CLIENT_ID', 'CINEMA_PAYOS_API_KEY',
+$secrets = 'CINEMA_PAYOS_CLIENT_ID', 'CINEMA_PAYOS_API_KEY',
     'CINEMA_PAYOS_CHECKSUM_KEY', 'CINEMA_TMDB_READ_TOKEN'
 foreach ($name in $config.services.Keys) {
     $service = $config.services[$name]

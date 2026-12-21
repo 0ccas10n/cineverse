@@ -40,7 +40,7 @@ final class LogLeakTest extends TestCase
     private array $sessionSecrets = [];
 
     /** Key rate limit mà Apache (prefix mặc định) ghi cho IPN bị từ chối từ 127.0.0.1; dọn ở tearDown. */
-    private const APACHE_IPN_BUCKETS = ['fake', 'vnpay', 'payos'];
+    private const APACHE_IPN_BUCKETS = ['fake', 'payos'];
 
     /**
      * @return iterable<string, array{string, string, string}> vai, path, tham số mang sentinel (`{s}`)
@@ -168,7 +168,7 @@ final class LogLeakTest extends TestCase
             'merchant_ref' => $ref, 'sig' => $signature, 'secret' => $secret,
             'redirect_url' => 'https://payment.example/pay?token=' . $urlToken,
             'amount_vnd' => '75000', 'result' => 'success',
-            'provider' => 'vnpay', 'vnp_SecureHash' => $signature, 'vnp_TxnRef' => $ref,
+            'provider' => 'payos', 'vnp_SecureHash' => $signature, 'vnp_TxnRef' => $ref,
         ]);
         $response = $this->sendRequest($method, $path . '?' . $payload,
             ['Content-Type: application/x-www-form-urlencoded', 'Referer: https://payment.example/pay?sig=' . $signature],
@@ -195,9 +195,7 @@ final class LogLeakTest extends TestCase
             'pay' => ['POST', '/api/bookings/pay', 401],
             'IPN' => ['POST', '/api/payments/fake/ipn', 400],
             'fake page' => ['GET', '/payments/fake/pay', 401],
-            // Apache của stack verify không bật vnpay nên cả hai trả 404; điều kiểm ở đây là query không được log.
-            'VNPay IPN' => ['GET', '/api/payments/vnpay/ipn', 404],
-            'VNPay return' => ['GET', '/payments/return', 404],
+            'return' => ['GET', '/payments/return', 404],
             'payOS webhook' => ['POST', '/api/payments/payos/webhook', 404],
         ];
     }

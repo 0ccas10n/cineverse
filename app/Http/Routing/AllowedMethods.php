@@ -106,11 +106,6 @@ final class AllowedMethods
         '/api/payments/fake/ipn' => ['POST'],
     ];
 
-    /** Chỉ có khi VNPay (sandbox) được bật ngoài production. */
-    private const VNPAY_ROUTES = [
-        '/api/payments/vnpay/ipn' => ['GET'],
-    ];
-
     /** Chỉ có khi payOS được bật; production còn cần `allow_production` (Q22). */
     private const PAYOS_ROUTES = [
         '/api/payments/payos/webhook' => ['POST'],
@@ -121,7 +116,6 @@ final class AllowedMethods
     {
         $routes = self::ROUTES
             + (self::fakeGatewayEnabled() ? self::FAKE_GATEWAY_ROUTES : [])
-            + (self::vnpayEnabled() ? self::VNPAY_ROUTES : [])
             + (self::payosEnabled() ? self::PAYOS_ROUTES : []);
 
         return $routes[$rawPath] ?? [];
@@ -131,11 +125,6 @@ final class AllowedMethods
     public static function fakeGatewayEnabled(): bool
     {
         return self::sandboxProviderEnabled('fake');
-    }
-
-    public static function vnpayEnabled(): bool
-    {
-        return self::sandboxProviderEnabled('vnpay');
     }
 
     public static function payosEnabled(): bool

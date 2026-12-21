@@ -42,10 +42,6 @@ final class CheckoutPageTest extends TestCase
         $id = $this->createBookableShowtime();
         $offered = [
             'fake' => ['code' => 'fake', 'label' => 'Thanh toán giả lập (dev/test)'],
-            'vnpay' => [
-                'code' => 'vnpay', 'label' => 'VNPay (sandbox)',
-                'redirect_prefix' => 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
-            ],
         ];
         foreach ([['fake', 'vnpay', 'momo'], ['vnpay', 'momo'], ['momo'], []] as $enabled) {
             $this->paymentConfig['enabled_providers'] = $enabled;
@@ -53,7 +49,6 @@ final class CheckoutPageTest extends TestCase
             $this->assertSame(1, preg_match('/data-payment-providers="([^"]*)"/', $html, $match));
             $providers = json_decode(html_entity_decode($match[1], ENT_QUOTES, 'UTF-8'), true, 512, JSON_THROW_ON_ERROR);
             $this->assertSame(array_values(array_intersect_key($offered, array_flip($enabled))), $providers);
-            $this->assertStringNotContainsString('page-vnpay-secret', $html);
             $this->assertStringContainsString('id="checkout-pay" hidden', $html);
         }
     }
@@ -283,8 +278,6 @@ final class CheckoutPageTest extends TestCase
         return $this->withLegacyEnv([
             'CINEMA_PAYMENT_PROVIDERS' => implode(',', $this->paymentConfig['enabled_providers']),
             'CINEMA_PAYMENT_FAKE_SECRET' => $this->paymentConfig['fake']['secret'],
-            'CINEMA_VNPAY_TMN_CODE' => 'TESTTMN1',
-            'CINEMA_VNPAY_HASH_SECRET' => 'page-vnpay-secret',
             'CINEMA_PAYOS_CLIENT_ID' => 'page-client',
             'CINEMA_PAYOS_API_KEY' => 'page-api-key',
             'CINEMA_PAYOS_CHECKSUM_KEY' => 'page-checksum-key',

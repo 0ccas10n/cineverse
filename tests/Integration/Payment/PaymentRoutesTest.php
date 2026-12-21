@@ -453,44 +453,6 @@ final class PaymentRoutesTest extends TestCase
         }
     }
 
-    public function testVnpayPayOverHttpUsesPeerAddressAndReplaysSameUrl(): void
-    {
-        [$session, $booking] = $this->fixture();
-        $this->config['payment']['enabled_providers'] = ['fake', 'vnpay'];
-        $request = fn (): Request => Request::forTest(
-            'POST',
-            '/api/bookings/pay',
-            post: ['booking_code' => $booking['code'], 'provider' => 'vnpay'],
-            server: [
-                'HTTP_X_CSRF_TOKEN' => $session['csrf'],
-                'HTTP_IDEMPOTENCY_KEY' => 'vnpay-http-key',
-                'REMOTE_ADDR' => '198.51.100.23',
-                'HTTP_X_FORWARDED_FOR' => '203.0.113.99',
-            ],
-            cookies: ['cinema_session' => $session['secret']]
-        );
-
-        $first = $this->json($this->dispatch($request()), 201);
-        $second = $this->dispatch($request());
-        $replayed = $this->json($second, 200);
-
-        $url = $first['payment']['redirect_url'];
-        $this->assertStringStartsWith('https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?', $url);
-        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
-        $this->assertSame('198.51.100.23', $query['vnp_IpAddr']);
-        $this->assertSame('TESTTMN1', $query['vnp_TmnCode']);
-        $this->assertSame($url, $replayed['payment']['redirect_url']);
-        $this->assertSame('true', $second->getHeaders()['Idempotent-Replayed'] ?? null);
-        $this->assertSame(1, $this->countRows('payment_transactions'));
-        $status = $this->dispatch($this->get('/api/bookings/payment-status', ['code' => $booking['code']], $session));
-        $body = $this->json($status, 200);
-        $this->assertSame(['code', 'status', 'provider'], array_keys($body['payment']));
-        $this->assertSame('vnpay', $body['payment']['provider']);
-        foreach (['http-vnpay-secret', 'vnp_', $query['vnp_TxnRef']] as $private) {
-            $this->assertStringNotContainsString($private, $status->getBody());
-        }
-    }
-
     public function testPayRejectsUntrustedFakeRedirect(): void
     {
         [$session, $booking] = $this->fixture();
@@ -504,7 +466,7 @@ final class PaymentRoutesTest extends TestCase
     public function testPayRejectsUnimplementedProviderBeforeClaim(): void
     {
         [$session, $booking] = $this->fixture();
-        // `vnpay`, `payos` không được bật ở ca này; `momo` được bật nhưng chưa có adapter.
+        // `vnpay` đã gỡ, `payos` không được bật ở ca này; `momo` được bật nhưng chưa có adapter.
         $this->config['payment']['enabled_providers'] = ['fake', 'momo'];
         $before = $this->databaseState();
         foreach (['vnpay', 'payos', 'momo', ['fake']] as $provider) {
@@ -559,11 +521,11 @@ final class PaymentRoutesTest extends TestCase
         $this->assertSame($before, $this->databaseState());
     }
 
-    public function testVnpayRefOnFakeEndpointRejected(): void
+    public function testPayosRefOnFakeEndpointRejected(): void
     {
         [$session, $booking] = $this->fixture();
         $row = $this->startRow($session, $booking);
-        $this->pdo->prepare("UPDATE payment_transactions SET provider='vnpay' WHERE id=?")->execute([$row['id']]);
+        $this->pdo->prepare("UPDATE payment_transactions SET provider='payos' WHERE id=?")->execute([$row['id']]);
         $fields = $this->fields($row);
         $event = hash('sha256', $row['merchant_ref'] . '|success|' . $row['amount_vnd'], true);
         $check = $this->pdo->prepare("SELECT COUNT(*) FROM payment_notifications WHERE provider='fake' AND event_key=?");
@@ -888,8 +850,6 @@ final class PaymentRoutesTest extends TestCase
             'CINEMA_APP_KEYS' => (string) $this->config['app_keys'],
             'CINEMA_PAYMENT_PROVIDERS' => implode(',', $this->config['payment']['enabled_providers']),
             'CINEMA_PAYMENT_FAKE_SECRET' => (string) ($this->config['payment']['fake']['secret'] ?? ''),
-            'CINEMA_VNPAY_TMN_CODE' => 'TESTTMN1',
-            'CINEMA_VNPAY_HASH_SECRET' => 'http-vnpay-secret',
             'CINEMA_PAYOS_CLIENT_ID' => (string) ($this->config['payment']['payos']['client_id'] ?? ''),
             'CINEMA_PAYOS_API_KEY' => (string) ($this->config['payment']['payos']['api_key'] ?? ''),
             'CINEMA_PAYOS_CHECKSUM_KEY' => (string) ($this->config['payment']['payos']['checksum_key'] ?? ''),

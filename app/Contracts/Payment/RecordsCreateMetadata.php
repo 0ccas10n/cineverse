@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Contracts\Payment;
 
 /**
- * Cổng cần lưu mốc thời gian đã gửi lúc tạo giao dịch (VNPay QueryDR đòi đúng `vnp_CreateDate` gốc).
+ * Cổng cần lưu mốc thời gian đã gửi lúc tạo giao dịch (đối soát cần đúng giá trị gốc).
  * `PaymentService` ghi các giá trị này ngay khi tạo attempt, trước khi gọi `createPayment()`, nên
  * `createPayment()` phải dùng đúng cùng đầu vào. Giờ UTC dạng `Y-m-d H:i:s.u`.
  */

@@ -9,7 +9,6 @@ use App\Contracts\Payment\InvalidSignature;
 use App\Services\Payment\FakeGateway;
 use App\Services\Payment\PaymentGatewayRegistry;
 use App\Services\Payment\PayosGateway;
-use App\Services\Payment\VnpayGateway;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -21,32 +20,12 @@ final class PaymentGatewayRegistryTest extends TestCase
 {
     private const FAKE_CONFIG = ['secret' => 'unit-secret', 'merchant_account_code' => 'FAKE', 'protocol_version' => 'fake-v1'];
 
-    private const VNPAY_CONFIG = [
-        'tmn_code' => 'TESTTMN1', 'hash_secret' => 'unit-vnpay-secret', 'return_base_url' => 'http://localhost:8080',
-    ];
-
     public function testAvailableProvidersExcludesUnimplementedAndDisabledAdapters(): void
     {
         $actual = (new PaymentGatewayRegistry(['fake', 'momo'], 'test', self::FAKE_CONFIG))->availableProviders();
         $this->assertSame([['code' => 'fake', 'label' => 'Thanh toán giả lập (dev/test)']], $actual);
         $this->assertSame([], (new PaymentGatewayRegistry(['momo'], 'production', []))->availableProviders());
         $this->assertSame([], (new PaymentGatewayRegistry([], 'test', []))->availableProviders());
-    }
-
-    public function testEnabledVnpayIsOfferedWithItsRedirectPrefix(): void
-    {
-        $registry = PaymentGatewayRegistry::fromConfig(
-            ['enabled_providers' => ['vnpay', 'fake'], 'fake' => self::FAKE_CONFIG, 'vnpay' => self::VNPAY_CONFIG],
-            'development'
-        );
-
-        $this->assertSame([
-            ['code' => 'fake', 'label' => 'Thanh toán giả lập (dev/test)'],
-            ['code' => 'vnpay', 'label' => 'VNPay (sandbox)', 'redirect_prefix' => VnpayGateway::PAY_URL],
-        ], $registry->availableProviders());
-        $gateway = $registry->forProvider('vnpay');
-        $this->assertInstanceOf(VnpayGateway::class, $gateway);
-        $this->assertSame('TESTTMN1', $gateway->merchantAccountCode());
     }
 
     private const PAYOS_CONFIG = [
@@ -84,23 +63,21 @@ final class PaymentGatewayRegistryTest extends TestCase
         $this->assertSame(['1.500.000', '1,500,000'], [$registry->payosMaxAmountDisplay('vi'), $registry->payosMaxAmountDisplay('en')]);
     }
 
-    /** Q22: công tắc chỉ mở payOS; `fake` và `vnpay` vẫn bị chặn ở production. */
+    /** Q22: công tắc chỉ mở payOS; `fake` vẫn bị chặn ở production. */
     public function testProductionSwitchOpensPayosOnly(): void
     {
         $payos = ['allow_production' => '1'] + self::PAYOS_CONFIG;
         $registry = PaymentGatewayRegistry::fromConfig(['enabled_providers' => ['payos'], 'payos' => $payos], 'production');
         $this->assertSame('payos', $registry->forProvider('payos')->provider());
 
-        foreach (['fake', 'vnpay'] as $blocked) {
-            try {
-                PaymentGatewayRegistry::fromConfig([
-                    'enabled_providers' => ['payos', $blocked], 'payos' => $payos,
-                    'fake' => self::FAKE_CONFIG, 'vnpay' => self::VNPAY_CONFIG,
-                ], 'production');
-                $this->fail("Công tắc payOS không được mở {$blocked}.");
-            } catch (RuntimeException $e) {
-                $this->assertStringContainsString($blocked, $e->getMessage());
-            }
+        try {
+            PaymentGatewayRegistry::fromConfig(
+                ['enabled_providers' => ['payos', 'fake'], 'payos' => $payos, 'fake' => self::FAKE_CONFIG],
+                'production'
+            );
+            $this->fail('Công tắc payOS không được mở fake.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('fake', $e->getMessage());
         }
     }
 
@@ -113,7 +90,29 @@ final class PaymentGatewayRegistryTest extends TestCase
             'thiếu api key' => [['api_key' => ''] + self::PAYOS_CONFIG, 'test'],
             'thiếu checksum key' => [['checksum_key' => ''] + self::PAYOS_CONFIG, 'test'],
             'checksum key chỉ khoảng trắng' => [['checksum_key' => " 	"] + self::PAYOS_CONFIG, 'test'],
-            'base sai' => [['return_base_url' => 'localhost'] + self::PAYOS_CONFIG, 'test'],
+            'base rỗng' => [['return_base_url' => ''] + self::PAYOS_CONFIG, 'test'],
+            'base không scheme' => [['return_base_url' => 'localhost:8080'] + self::PAYOS_CONFIG, 'test'],
+            'base có query' => [['return_base_url' => 'http://localhost?a=1'] + self::PAYOS_CONFIG, 'test'],
+            'base quá dài' => [['return_base_url' => 'https://a.test/' . str_repeat('a', 170)] + self::PAYOS_CONFIG, 'test'],
+            'base không host' => [['return_base_url' => 'http:///duong-dan'] + self::PAYOS_CONFIG, 'test'],
+            'base chỉ scheme' => [['return_base_url' => 'http:///'] + self::PAYOS_CONFIG, 'test'],
+            'base cổng chữ' => [['return_base_url' => 'http://localhost:bad'] + self::PAYOS_CONFIG, 'test'],
+            'base cổng 0' => [['return_base_url' => 'http://localhost:0'] + self::PAYOS_CONFIG, 'test'],
+            'base cổng quá lớn' => [['return_base_url' => 'http://localhost:65536'] + self::PAYOS_CONFIG, 'test'],
+            'base cổng rỗng' => [['return_base_url' => 'http://localhost:'] + self::PAYOS_CONFIG, 'test'],
+            'base có tài khoản' => [['return_base_url' => 'https://user:pass@a.test'] + self::PAYOS_CONFIG, 'test'],
+            'base có fragment' => [['return_base_url' => 'https://a.test/#x'] + self::PAYOS_CONFIG, 'test'],
+            'base có khoảng trắng' => [['return_base_url' => 'https://a test'] + self::PAYOS_CONFIG, 'test'],
+            'base scheme khác' => [['return_base_url' => 'ftp://a.test'] + self::PAYOS_CONFIG, 'test'],
+            'base xuống dòng' => [['return_base_url' => "https://a.test\n"] + self::PAYOS_CONFIG, 'test'],
+            'base ipv6 sai' => [['return_base_url' => 'http://[ab]:8080'] + self::PAYOS_CONFIG, 'test'],
+            'base ipv4 trong ngoặc' => [['return_base_url' => 'http://[127.0.0.1]'] + self::PAYOS_CONFIG, 'test'],
+            'base nhãn rỗng' => [['return_base_url' => 'https://a..test'] + self::PAYOS_CONFIG, 'test'],
+            'base nhãn bắt đầu gạch' => [['return_base_url' => 'https://a.-b.test'] + self::PAYOS_CONFIG, 'test'],
+            'base nhãn quá dài' => [['return_base_url' => 'https://' . str_repeat('a', 64) . '.test'] + self::PAYOS_CONFIG, 'test'],
+            'base là số 0' => [['return_base_url' => '0'] + self::PAYOS_CONFIG, 'test'],
+            'base ipv4 quá miền' => [['return_base_url' => 'http://127.0.0.256'] + self::PAYOS_CONFIG, 'test'],
+            'base ipv4 thiếu nhóm' => [['return_base_url' => 'http://127.0.1'] + self::PAYOS_CONFIG, 'test'],
             'trần rỗng' => [['max_amount_vnd' => ''] + self::PAYOS_CONFIG, 'test'],
             'trần 0' => [['max_amount_vnd' => '0'] + self::PAYOS_CONFIG, 'test'],
             'trần âm' => [['max_amount_vnd' => '-1'] + self::PAYOS_CONFIG, 'test'],
@@ -140,107 +139,32 @@ final class PaymentGatewayRegistryTest extends TestCase
         }
     }
 
-    public function testDisabledVnpayNeedsNoConfigAndIsUnsupported(): void
-    {
-        $registry = new PaymentGatewayRegistry(['fake'], 'test', self::FAKE_CONFIG);
-
-        $this->expectException(UnsupportedProvider::class);
-        $registry->forProvider('vnpay');
-    }
-
-    /** @return array<string,array{0:array<string,string>,1:string}> */
-    public static function rejectedVnpayConfigs(): array
-    {
-        return [
-            'thiếu cả khối' => [[], 'test'],
-            'tmn rỗng' => [['tmn_code' => ''] + self::VNPAY_CONFIG, 'test'],
-            'tmn 7 ký tự' => [['tmn_code' => 'TESTTMN'] + self::VNPAY_CONFIG, 'test'],
-            'tmn ký tự lạ' => [['tmn_code' => 'TEST-MN1'] + self::VNPAY_CONFIG, 'test'],
-            'tmn xuống dòng' => [['tmn_code' => "TESTTMN1\n"] + self::VNPAY_CONFIG, 'test'],
-            'thiếu secret' => [['hash_secret' => ''] + self::VNPAY_CONFIG, 'test'],
-            'base rỗng' => [['return_base_url' => ''] + self::VNPAY_CONFIG, 'test'],
-            'base không scheme' => [['return_base_url' => 'localhost:8080'] + self::VNPAY_CONFIG, 'test'],
-            'base có query' => [['return_base_url' => 'http://localhost?a=1'] + self::VNPAY_CONFIG, 'test'],
-            'base quá dài' => [['return_base_url' => 'https://a.test/' . str_repeat('a', 170)] + self::VNPAY_CONFIG, 'test'],
-            'base không host' => [['return_base_url' => 'http:///duong-dan'] + self::VNPAY_CONFIG, 'test'],
-            'base chỉ scheme' => [['return_base_url' => 'http:///'] + self::VNPAY_CONFIG, 'test'],
-            'base cổng chữ' => [['return_base_url' => 'http://localhost:bad'] + self::VNPAY_CONFIG, 'test'],
-            'base cổng 0' => [['return_base_url' => 'http://localhost:0'] + self::VNPAY_CONFIG, 'test'],
-            'base cổng quá lớn' => [['return_base_url' => 'http://localhost:65536'] + self::VNPAY_CONFIG, 'test'],
-            'base cổng rỗng' => [['return_base_url' => 'http://localhost:'] + self::VNPAY_CONFIG, 'test'],
-            'base có tài khoản' => [['return_base_url' => 'https://user:pass@a.test'] + self::VNPAY_CONFIG, 'test'],
-            'base có fragment' => [['return_base_url' => 'https://a.test/#x'] + self::VNPAY_CONFIG, 'test'],
-            'base có khoảng trắng' => [['return_base_url' => 'https://a test'] + self::VNPAY_CONFIG, 'test'],
-            'base scheme khác' => [['return_base_url' => 'ftp://a.test'] + self::VNPAY_CONFIG, 'test'],
-            'base xuống dòng' => [['return_base_url' => "https://a.test\n"] + self::VNPAY_CONFIG, 'test'],
-            'base ipv6 sai' => [['return_base_url' => 'http://[ab]:8080'] + self::VNPAY_CONFIG, 'test'],
-            'base ipv4 trong ngoặc' => [['return_base_url' => 'http://[127.0.0.1]'] + self::VNPAY_CONFIG, 'test'],
-            'base nhãn rỗng' => [['return_base_url' => 'https://a..test'] + self::VNPAY_CONFIG, 'test'],
-            'base nhãn bắt đầu gạch' => [['return_base_url' => 'https://a.-b.test'] + self::VNPAY_CONFIG, 'test'],
-            'base nhãn quá dài' => [['return_base_url' => 'https://' . str_repeat('a', 64) . '.test'] + self::VNPAY_CONFIG, 'test'],
-            'base là số 0' => [['return_base_url' => '0'] + self::VNPAY_CONFIG, 'test'],
-            'base ipv4 quá miền' => [['return_base_url' => 'http://127.0.0.256'] + self::VNPAY_CONFIG, 'test'],
-            'base ipv4 thiếu nhóm' => [['return_base_url' => 'http://127.0.1'] + self::VNPAY_CONFIG, 'test'],
-            'production' => [self::VNPAY_CONFIG, 'production'],
-        ];
-    }
-
-    /** @param array<string,string> $config */
-    #[DataProvider('rejectedVnpayConfigs')]
-    public function testEnabledVnpayFailsClosed(array $config, string $env): void
-    {
-        // Không gọi `fail()` trong `try`: lỗi assertion của PHPUnit cũng là RuntimeException.
-        $rejection = null;
-        try {
-            new PaymentGatewayRegistry(['vnpay'], $env, [], [], $config);
-        } catch (RuntimeException $e) {
-            $rejection = $e;
-        }
-        $this->assertNotNull($rejection, 'Cấu hình vnpay phải bị từ chối.');
-        $this->assertStringContainsString('vnpay', $rejection->getMessage());
-        $this->assertStringNotContainsString('unit-vnpay-secret', $rejection->getMessage());
-    }
-
     public function testValidReturnBaseUrlsAreAccepted(): void
     {
         foreach ([
             'http://localhost:8080', 'http://127.0.0.1', 'https://a-b.trycloudflare.com',
             'https://demo.example.test:65535/app/', 'http://[::1]:8080',
         ] as $base) {
-            $registry = new PaymentGatewayRegistry(['vnpay'], 'test', [], [], ['return_base_url' => $base] + self::VNPAY_CONFIG);
-            $this->assertTrue($registry->isEnabled('vnpay'), $base);
+            $registry = PaymentGatewayRegistry::fromConfig(
+                ['enabled_providers' => ['payos'], 'payos' => ['return_base_url' => $base] + self::PAYOS_CONFIG],
+                'test'
+            );
+            $this->assertTrue($registry->isEnabled('payos'), $base);
         }
     }
 
-    public function testVnpayConfigReadsEnvironment(): void
+    public function testPayosReturnBaseUrlComesFromAppUrl(): void
     {
-        $names = ['CINEMA_VNPAY_TMN_CODE', 'CINEMA_VNPAY_HASH_SECRET', 'CINEMA_APP_URL'];
-        $previous = array_combine($names, array_map('getenv', $names));
+        $previous = getenv('CINEMA_APP_URL');
+        $file = dirname(__DIR__, 3) . '/config/cinema/payment.php';
         try {
-            foreach ($names as $name) {
-                putenv($name);
-            }
-            $file = dirname(__DIR__, 3) . '/config/cinema/payment.php';
-            $this->assertSame(
-                ['tmn_code' => '', 'hash_secret' => '', 'return_base_url' => 'http://localhost:8080'],
-                (require $file)['vnpay']
-            );
             // Giá trị sai phải tới được bộ kiểm tra, không âm thầm đổi thành mặc định.
-            putenv('CINEMA_APP_URL=0');
-            $this->assertSame('0', (require $file)['vnpay']['return_base_url']);
-            putenv('CINEMA_APP_URL=');
-            $this->assertSame('http://localhost:8080', (require $file)['vnpay']['return_base_url']);
-            putenv('CINEMA_VNPAY_TMN_CODE=ENVTMN01');
-            putenv('CINEMA_VNPAY_HASH_SECRET=env-secret');
-            putenv('CINEMA_APP_URL=https://demo.example.test');
-            $this->assertSame(
-                ['tmn_code' => 'ENVTMN01', 'hash_secret' => 'env-secret', 'return_base_url' => 'https://demo.example.test'],
-                (require $file)['vnpay']
-            );
-        } finally {
-            foreach ($previous as $name => $value) {
-                putenv($value === false ? $name : $name . '=' . $value);
+            foreach (['' => 'http://localhost:8080', '0' => '0', 'https://demo.example.test' => 'https://demo.example.test'] as $set => $expected) {
+                putenv('CINEMA_APP_URL=' . $set);
+                $this->assertSame($expected, (require $file)['payos']['return_base_url']);
             }
+        } finally {
+            putenv($previous === false ? 'CINEMA_APP_URL' : 'CINEMA_APP_URL=' . $previous);
         }
     }
 

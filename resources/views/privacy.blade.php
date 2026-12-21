@@ -45,7 +45,7 @@
             <h2 class="h5" id="privacy-third-parties">{{ __('Bên thứ ba') }}</h2>
             <ul>
                 <li>{{ __('Google: đăng nhập bằng tài khoản Google.') }}</li>
-                <li>{{ __('VNPay và payOS: xử lý thanh toán. Web không lưu số thẻ hay thông tin ngân hàng.') }}</li>
+                <li>{{ __('payOS: xử lý thanh toán. Web không lưu số thẻ hay thông tin ngân hàng.') }}</li>
                 <li>{{ __('Resend: gửi email xác nhận vé.') }}</li>
                 <li>{{ __('Microsoft Azure: máy chủ chạy web và cơ sở dữ liệu.') }}</li>
             </ul>
