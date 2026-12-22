@@ -38,7 +38,7 @@ Xây dựng web app đặt vé xem phim với đầy đủ luồng cơ bản:
 | Database | MySQL | Phổ biến, dễ chạy trong Docker. |
 | Web server | Apache + mod_php | Đơn giản, dễ rewrite URL bằng .htaccess. |
 | CSS | Bootstrap 5 | Tốc độ làm UI nhanh, nhiều component sẵn. |
-| JS | jQuery + AJAX | Yêu cầu của người dùng; AJAX cho các thao tác không cần reload. |
+| JS | JavaScript thuần (Fetch API), không dùng jQuery | Gọi AJAX bằng `fetch` cho các thao tác không cần reload. *(Phiên 1 chốt "jQuery + AJAX" — thực tế code không dùng jQuery.)* |
 | Môi trường | Docker Compose | Toàn bộ PHP + Apache + MySQL chạy trong container, không cài trên Windows. |
 | Thanh toán | **payOS** (VietQR, tiền thật số nhỏ — Q17, Q22); `fake` gateway chỉ cho dev/test/demo (bị chặn ở production). MoMo hoãn (Q20); VNPay đã gỡ (Q23) | Q7, Q17, Q22, Q23 (mục 7). Chỉ nhận tiền thật theo ngoại lệ payOS. *(Phiên 1 chốt "mock" — bị thay thế 04/11/2026.)* |
 | Phân quyền | RBAC qua bảng `roles` + `user_roles`: `customer`, `staff`, `admin`; khách vãng lai (guest) đặt vé bằng session | Q4/D4 (mục 7); schema thật ở `docs/database-design.md`. *(Phiên 1 chốt "User + Admin" — bị thay thế 04/11/2026.)* |
