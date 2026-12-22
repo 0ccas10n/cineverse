@@ -1,6 +1,6 @@
 # CineVerse
 
-Web app bán vé xem phim: Laravel 13 (PHP 8.4, Blade), MySQL 8.4, Apache, Bootstrap 5 và jQuery. Toàn bộ PHP, Composer
+Web app bán vé xem phim: Laravel 13 (PHP 8.4, Blade), MySQL 8.4, Apache, Bootstrap 5 và JavaScript thuần (Fetch API). Toàn bộ PHP, Composer
 và MySQL chạy trong Docker.
 
 ## Đọc theo thứ tự nào
