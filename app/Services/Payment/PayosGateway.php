@@ -151,7 +151,7 @@ final class PayosGateway implements
         ];
         try {
             $response = $this->http->timeout(8)->connectTimeout(3)->withoutRedirecting()
-                ->withUserAgent('cinema-booking')->acceptJson()->asJson()
+                ->withUserAgent('cineverse')->acceptJson()->asJson()
                 ->withHeaders(['x-client-id' => $this->clientId, 'x-api-key' => $this->apiKey])
                 ->post(self::API_URL . '/v2/payment-requests', $body);
         } catch (Throwable) {
@@ -326,7 +326,7 @@ final class PayosGateway implements
         $url = self::API_URL . '/v2/payment-requests/' . $query->merchantRef . $suffix;
         try {
             $pending = $this->http->timeout(4)->connectTimeout(2)->withoutRedirecting()
-                ->withUserAgent('cinema-booking')->acceptJson()
+                ->withUserAgent('cineverse')->acceptJson()
                 ->withHeaders(['x-client-id' => $this->clientId, 'x-api-key' => $this->apiKey]);
             $response = $method === 'post' ? $pending->post($url, $body) : $pending->get($url);
         } catch (Throwable) {

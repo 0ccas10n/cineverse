@@ -1,6 +1,6 @@
 {
-    "name": "cinema/booking",
-    "description": "Cinema booking web application - pure PHP MVC, Apache + MySQL.",
+    "name": "0ccas10n/cineverse",
+    "description": "CineVerse - movie ticket booking web application (Laravel, MySQL, Apache).",
     "type": "project",
     "license": "proprietary",
     "require": {

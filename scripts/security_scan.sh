@@ -102,7 +102,6 @@ while read -r digest path; do
     fi
 done <<'VERIFIED'
 f8abedb4363f5591b939fbbc301a0dded1a248fa2efd5a5d01c70ffa6f07f5d5 tests/Support/Fixtures/payos/golden-vectors.json
-be3f64dc58d6b964ae2ce73abaa006f86682f4d7768a736dbc475f19780fbdeb tests/Support/Fixtures/vnpay/golden-vectors.json
 VERIFIED
 
 # `.gitleaksignore` chỉ có fingerprint gắn commit, nên chỉ tác dụng khi quét lịch sử.

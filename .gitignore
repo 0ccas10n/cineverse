@@ -1,4 +1,4 @@
-# .gitignore cho cinema_booking
+# .gitignore cho CineVerse
 
 # ===== Hệ điều hành =====
 .DS_Store
@@ -81,3 +81,8 @@ graphify-out/
 /docs/ai-tooling.md
 /docs/handoff-lich-su.md
 /.tutor/
+
+# Tài liệu nội bộ: giữ trên máy, không đưa lên repo công khai
+/docs/plans/
+/docs/acceptance/
+/docs/runbooks/

@@ -107,7 +107,7 @@ final class PayosGatewayTest extends TestCase
         $this->assertTrue($request->isJson());
         $this->assertSame(['unit-client'], $request->header('x-client-id'));
         $this->assertSame(['unit-api-key'], $request->header('x-api-key'));
-        $this->assertSame(['cinema-booking'], $request->header('User-Agent'));
+        $this->assertSame(['cineverse'], $request->header('User-Agent'));
         $this->assertSame([8, 3, false], [$options['timeout'], $options['connect_timeout'], $options['allow_redirects']]);
         $vector = self::vectors()['createRequest'];
         $this->assertSame(

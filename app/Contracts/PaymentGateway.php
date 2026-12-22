@@ -14,7 +14,7 @@ use App\Contracts\Payment\QueryResult;
 use App\Contracts\Payment\VerifiedNotification;
 
 /**
- * Hợp đồng chung cho mọi cổng thanh toán (fake ở M2a, VNPay/MoMo ở M3/M4).
+ * Hợp đồng chung cho mọi cổng thanh toán (fake, payOS).
  *
  * Adapter KHÔNG đọc/ghi DB và không mở transaction: chỉ dựng request, kiểm chữ ký, nói
  * chuyện với provider. Mọi trạng thái `payment_transactions` do `PaymentService` sở hữu;

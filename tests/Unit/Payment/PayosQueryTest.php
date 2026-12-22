@@ -167,7 +167,7 @@ final class PayosQueryTest extends TestCase
         );
         $this->assertSame(['unit-client'], $request->header('x-client-id'));
         $this->assertSame(['unit-api-key'], $request->header('x-api-key'));
-        $this->assertSame(['cinema-booking'], $request->header('User-Agent'));
+        $this->assertSame(['cineverse'], $request->header('User-Agent'));
         $this->assertSame([4, 2, false], [$options['timeout'], $options['connect_timeout'], $options['allow_redirects']]);
     }
 
@@ -248,7 +248,7 @@ final class PayosQueryTest extends TestCase
         $this->assertSame(['cancellationReason' => 'Booking closed'], $request->data());
         $this->assertSame(['unit-client'], $request->header('x-client-id'));
         $this->assertSame(['unit-api-key'], $request->header('x-api-key'));
-        $this->assertSame(['cinema-booking'], $request->header('User-Agent'));
+        $this->assertSame(['cineverse'], $request->header('User-Agent'));
         $this->assertSame([4, 2, false], [$options['timeout'], $options['connect_timeout'], $options['allow_redirects']]);
     }
 

@@ -1,4 +1,4 @@
-# Docker Compose cho dự án cinema_booking (môi trường phát triển).
+# Docker Compose cho dự án CineVerse (môi trường phát triển).
 #
 # Chuẩn Compose V2, dùng `docker compose` (không có dấu gạch ngang).
 # Các service mặc định:
@@ -18,6 +18,9 @@
 # - Riêng `vendor/` của ba service PHP nằm trong named volume cinema_booking_vendor (đọc qua bind
 #   mount Windows rất chậm). `composer install` trong `app` chỉ ghi vào volume, nên sau khi đổi
 #   composer.lock phải cài cả ở stack verify (README) để `vendor/` trên Windows không lệch.
+
+# Cố định tên project để đổi tên thư mục không làm lạc container, network đang có (giữ tên kỹ thuật cũ).
+name: cinema_booking
 
 services:
   app:
@@ -50,8 +53,6 @@ services:
       # Cổng thanh toán: `app` và `scheduler` phải nhận cùng giá trị (đối soát cần đúng cổng đã tạo lượt).
       # Không ghi giá trị: chỉ truyền khi `.env` hoặc shell có đặt; chưa đặt thì ứng dụng chọn theo môi trường.
       CINEMA_PAYMENT_PROVIDERS:
-      CINEMA_VNPAY_TMN_CODE: ${CINEMA_VNPAY_TMN_CODE:-}
-      CINEMA_VNPAY_HASH_SECRET: ${CINEMA_VNPAY_HASH_SECRET:-}
       # payOS không có sandbox: khóa thật, tiền thật; trần mỗi lượt chặn bấm nhầm.
       CINEMA_PAYOS_CLIENT_ID: ${CINEMA_PAYOS_CLIENT_ID:-}
       CINEMA_PAYOS_API_KEY: ${CINEMA_PAYOS_API_KEY:-}
@@ -122,8 +123,6 @@ services:
       CINEMA_DB_PASSWORD: ${CINEMA_DB_PASSWORD:?CINEMA_DB_PASSWORD is required}
       CINEMA_APP_KEYS: ${CINEMA_APP_KEYS:-}
       CINEMA_PAYMENT_PROVIDERS:
-      CINEMA_VNPAY_TMN_CODE: ${CINEMA_VNPAY_TMN_CODE:-}
-      CINEMA_VNPAY_HASH_SECRET: ${CINEMA_VNPAY_HASH_SECRET:-}
       CINEMA_PAYOS_CLIENT_ID: ${CINEMA_PAYOS_CLIENT_ID:-}
       CINEMA_PAYOS_API_KEY: ${CINEMA_PAYOS_API_KEY:-}
       CINEMA_PAYOS_CHECKSUM_KEY: ${CINEMA_PAYOS_CHECKSUM_KEY:-}

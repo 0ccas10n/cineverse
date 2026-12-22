@@ -42,10 +42,10 @@ final class ScheduleOutputTest extends TestCase
     /** Dòng lý do query lỗi qua được nhờ mẫu chặt: thêm bất kỳ gì cũng bị loại. */
     public function test_keeps_only_exact_query_failure_lines(): void
     {
-        $line = '[reconcile-payments] query_failed provider=vnpay attempt=12 reason=api_99';
+        $line = '[reconcile-payments] query_failed provider=payos attempt=12 reason=api_99';
         $output = $line . "\n" . $line . " secret=p10SECRET\n" . 'p10SECRET ' . $line . "\n"
-            . "[reconcile-payments] query_failed provider=vnpay attempt=12 reason=Duplicate entry\n"
-            . '[reconcile-payments] query_failed provider=vnpay attempt=12 reason=' . str_repeat('a', 41) . "\n";
+            . "[reconcile-payments] query_failed provider=payos attempt=12 reason=Duplicate entry\n"
+            . '[reconcile-payments] query_failed provider=payos attempt=12 reason=' . str_repeat('a', 41) . "\n";
 
         $this->assertSame($line . "\n", ScheduleOutput::counters($output));
     }

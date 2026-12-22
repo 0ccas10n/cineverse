@@ -1,7 +1,17 @@
-# Cinema Booking
+# CineVerse
 
 Web app bán vé xem phim: Laravel 13 (PHP 8.4, Blade), MySQL 8.4, Apache, Bootstrap 5 và jQuery. Toàn bộ PHP, Composer
 và MySQL chạy trong Docker.
+
+## Đọc theo thứ tự nào
+
+1. README này: cài, chạy, cấu hình, test.
+2. `docs/requirements.md`: phạm vi và các quyết định (mục 7 là bản hiện hành).
+3. `docs/architecture.md`: kiến trúc; `docs/database-design.md`: bảng và quan hệ.
+4. `docs/feature-mapping.md`: tính năng nào nằm ở đâu trong code; `tests/`: hành vi cụ thể.
+
+Các tài liệu có thể nhắc `docs/plans/...`, `TASKS.md`, `HANDOFF.md` hoặc `AGENTS.md`: đó là ghi chú làm việc nội bộ,
+không có trong repo công khai. Khi cần, hỏi người phụ trách; nội dung chính đã nằm trong các tài liệu liệt kê ở trên.
 
 ## Yêu cầu
 
@@ -204,48 +214,10 @@ không trừ; cổng `fake` và sandbox vẫn tính. Review mở, lượt cần 
 
 Phim, phòng và suất chiếu cũng mở từ menu này. Nhập phim từ TMDB mở từ trang Phim, xem mục dưới.
 
-## Thanh toán VNPay sandbox (tùy chọn)
+## Đối soát và hoàn tiền
 
-Mặc định chỉ bật cổng giả lập `fake`. VNPay chỉ chạy sandbox, không dùng được ở production.
-
-1. Trong `.env`, đặt `CINEMA_VNPAY_TMN_CODE`, `CINEMA_VNPAY_HASH_SECRET` (VNPay cấp khi đăng ký sandbox) và
-   `CINEMA_PAYMENT_PROVIDERS`: `fake,vnpay` nếu **không** mở tunnel, chỉ `vnpay` nếu sẽ mở tunnel (xem cảnh báo
-   dưới). `CINEMA_APP_URL` là địa chỉ khách dùng để mở ứng dụng (VNPay đưa khách về đó; để trống là
-   `http://localhost:8080`).
-2. Tạo lại hai service để nhận biến mới (không đụng database). Sửa `.env` thôi chưa đổi gì trong container đang
-   chạy, nên bước này phải xong **trước khi** mở tunnel:
-
-   ```powershell
-   docker compose --profile dev up -d --no-deps app scheduler
-   ```
-
-Thiếu hoặc sai định dạng mã merchant (8 ký tự chữ và số), secret rỗng, `CINEMA_APP_URL` không hợp lệ, hoặc bật ở
-production thì cả ứng dụng trả 503. Secret sai nhưng có giá trị **không** bị phát hiện lúc khởi động: VNPay sẽ báo sai
-chữ ký khi khách sang cổng.
-
-Kết quả thanh toán chỉ được ghi qua IPN `GET /api/payments/vnpay/ipn`. VNPay gọi từ Internet và đòi HTTPS, nên máy dev
-cần tunnel HTTPS trỏ tới `127.0.0.1:8080`, rồi đăng ký `https://<tên-miền-tunnel>/api/payments/vnpay/ipn` với VNPay
-(cấu hình phía merchant). Trang khách quay về chỉ đọc database.
-
-**Mở tunnel thì đặt `CINEMA_PAYMENT_PROVIDERS=vnpay` (tắt `fake`) và đóng tunnel ngay sau khi thử.** Secret mặc định
-của cổng giả lập nằm trong repo, còn tunnel đưa cả ứng dụng dev (kể cả trang lỗi chi tiết) ra Internet.
-
-### Đối soát khi mất IPN (QueryDR)
-
-`scheduler` chạy `cinema:reconcile-payments` mỗi 30 giây. Lượt VNPay được hỏi lần đầu sau 180 giây, sau đó cách 300
-giây (VNPay coi hỏi lại trong 5 phút là request trùng); đơn bị hủy hoặc hết hạn thì hỏi ngay. Lượt đã có kết quả
-qua IPN không bị hỏi nữa; quá 24 giờ chưa ngã ngũ thì chuyển sang đối soát tay (trang **Thanh toán** của quản trị).
-
-**Chưa xác minh được với sandbox:** ngày 29/11/2026 API `querydr` trả `99 Unexpected error` cho mọi request, nên
-thuật toán ký response, đơn vị `vnp_Amount` và nghĩa của `vnp_TransactionStatus` mới theo tài liệu. Vì vậy:
-
-- query báo đã thu mà số tiền khác số phải thu thì chỉ chờ người đối soát, không hủy đơn, không tạo yêu cầu hoàn;
-- mã `02` chỉ đóng lượt sau khi link thanh toán hết hạn;
-- IPN không tới và query lỗi thì đơn hết hạn dù khách đã trả; đối chiếu tay trên trang quản trị của VNPay.
-
-Mỗi lần query hỏng, log của `scheduler` có một dòng
-`[reconcile-payments] query_failed provider=vnpay attempt=<id> reason=<mã>` (`api_99`, `http_403`, `transport`,
-`signature`…) và dòng bộ đếm có `failed` khác 0.
+`scheduler` chạy `cinema:reconcile-payments` mỗi 30 giây. Lượt đã có kết quả không bị hỏi nữa; quá 24 giờ chưa ngã
+ngũ thì chuyển sang đối soát tay (trang **Thanh toán** của quản trị).
 
 Bỏ một cổng khỏi `CINEMA_PAYMENT_PROVIDERS` khi còn lượt chờ thì các lượt đó nằm chờ tới khi bật lại, dòng bộ đếm
 hiện `skipped=<số lượt>`; cổng khác vẫn được đối soát.
@@ -270,10 +242,10 @@ từ. Báo "Không rõ thao tác đã được lưu chưa" thì đọc lại chi
 ### Đóng review khi cổng không thu tiền (dòng lệnh)
 
 Lượt bị nghi ngờ hoặc lệch tiền tạo một dòng `payment_reviews` và chặn khách mở lượt mới cho tới khi review
-`resolved`. Sau khi đã đối chiếu trên trang quản trị của VNPay rằng lượt đó **đã chốt và không thu tiền**:
+`resolved`. Sau khi đã đối chiếu trên my.payos.vn rằng lượt đó **đã chốt và không thu tiền**:
 
 ```powershell
-docker compose exec app php artisan cinema:resolve-payment-review 12 --reference="VNPay portal 29/11, ho so 123"
+docker compose exec app php artisan cinema:resolve-payment-review 12 --reference="payOS portal 29/11, ho so 123"
 ```
 
 `--reference` chỉ ghi mã hồ sơ đối soát (được lưu vào review và audit), không dán bí mật hay dữ liệu khách. Lệnh từ
@@ -318,7 +290,7 @@ Xác nhận thanh toán đến theo hai đường:
   `[reconcile-payments] cancel_failed provider=payos attempt=<id> reason=<mã>` và thử lại ở lượt sau.
 - **Webhook:** mở tunnel HTTPS trỏ tới `127.0.0.1:8080`, đăng ký `https://<tên-miền-tunnel>/api/payments/payos/webhook`
   trên my.payos.vn (payOS gửi thử một dữ liệu mẫu, phải trả 200). Mở tunnel thì **tắt `fake`** và đóng tunnel ngay sau
-  khi thử, như phần VNPay.
+  khi thử. Secret mặc định của cổng giả lập nằm trong repo, còn tunnel đưa cả ứng dụng dev ra Internet.
 
 Giới hạn: không có webhook thì khoản tiền tới sau khi lượt đã đóng không được ghi nhận (đối chiếu trên my.payos.vn
 rồi ghi ở trang Thanh toán); link bị hủy trễ tối đa một nhịp đối soát, khách trả trong khoảng đó thì thành khoản tới
@@ -378,7 +350,8 @@ mật khẩu); các lần sau nhận ra tài khoản theo định danh Google, k
 ## Dữ liệu demo
 
 Lệnh `cinema:demo-seed` và `cinema:demo-scenarios` nạp phim, rạp, suất 7 ngày, tài khoản và vài đơn mẫu cho buổi demo
-(chỉ dev/test, phải truyền đúng tên database). Cần `CINEMA_DEMO_PASSWORD` trong `.env`.
+(chỉ dev/test, phải truyền đúng tên database). Cần `CINEMA_DEMO_PASSWORD` trong `.env`. Tài khoản demo
+và mật khẩu lấy từ các lệnh này cùng `CINEMA_DEMO_PASSWORD`.
 
 ## Lấy code mới
 
@@ -464,7 +437,7 @@ NODE_PATH=storage/logs/jsdom/node_modules node tests/JavaScript/CheckoutPageTest
 ## Cấu trúc
 
 ```
-cinema_booking/
+cineverse/
 ├── public/            # DocumentRoot; index.php kiểm khóa và cấu hình rồi boot Laravel
 ├── artisan
 ├── bootstrap/app.php  # Route, middleware, xử lý lỗi
@@ -491,12 +464,12 @@ trong `config/cinema/permissions.php`.
 - Web bind `127.0.0.1:8080`; MySQL không publish ra host.
 - Mật khẩu và khóa nằm trong `.env` (đã gitignore). Không commit `.env`.
 - `APP_ENV` của ứng dụng là `CINEMA_APP_ENV`. Production bắt buộc có `APP_KEY`, `CINEMA_APP_KEYS`, và không được bật
-  cổng thanh toán `fake` hay `vnpay`. Không đặt `CINEMA_PAYMENT_PROVIDERS` thì dev bật `fake`, production không bật
+  cổng thanh toán `fake`. Không đặt `CINEMA_PAYMENT_PROVIDERS` thì dev bật `fake`, production không bật
   cổng nào.
 - Production bắt buộc HTTPS: kết thúc TLS ở reverse proxy hoặc trên Apache.
 - Không chạy `docker compose down -v`: lệnh này xóa volume dữ liệu.
 
 ## Tài liệu liên quan
 
-- `docs/requirements.md`, `docs/database-design.md`: quyết định và thiết kế.
+- `docs/requirements.md`, `docs/architecture.md`, `docs/database-design.md`: quyết định và thiết kế.
 - `THIRD-PARTY-NOTICES.md`: giấy phép của phần mềm bên thứ ba.
