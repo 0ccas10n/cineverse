@@ -33,9 +33,11 @@ jobs:
           VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key
+          [ -n "$VM_SSH_KEY" ] && [ -n "$VM_KNOWN_HOSTS" ] || { echo "Thiếu secret VM_SSH_KEY hoặc VM_KNOWN_HOSTS"; exit 1; }
+          # tr -d '\r': secret dán từ Windows có thể mang CRLF, làm ssh không đọc được khóa.
+          printf '%s\n' "$VM_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$VM_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
 
       - name: Deploy trên VM
         env:
@@ -50,9 +52,11 @@ jobs:
           git log --oneline -1
           COMPOSE="docker compose -f compose.yaml -f compose.prod.yaml"
           $COMPOSE up -d --build
+          # worker không được tạo lại nếu image và cấu hình không đổi, nên còn giữ code cũ trong bộ nhớ.
+          $COMPOSE restart worker
           # Chờ worker và scheduler healthy (tối đa ~2 phút); không ra healthy thì deploy coi như lỗi.
           for i in $(seq 1 24); do
-            bad=$($COMPOSE ps --format '{{.Service}} {{.Status}}' | grep -E '^(worker|scheduler) ' | grep -vc 'healthy' || true)
+            bad=$($COMPOSE ps --format '{{.Service}} {{.Status}}' | grep -E '^(worker|scheduler) ' | grep -vc '(healthy)' || true)
             [ "$bad" = "0" ] && break
             sleep 5
           done
